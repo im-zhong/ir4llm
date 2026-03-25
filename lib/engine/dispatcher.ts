@@ -11,6 +11,7 @@ import {
   opSummarize,
   opOutput,
   opHalt,
+  opChat,
 } from "../operations";
 
 /**
@@ -42,6 +43,7 @@ export class Dispatcher {
     SUMMARIZE: opSummarize,
     OUTPUT: opOutput,
     HALT: opHalt,
+    CHAT: opChat,
   };
 
   /**

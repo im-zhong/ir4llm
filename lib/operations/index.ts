@@ -8,3 +8,4 @@ export * from "./verify";
 export * from "./summarize";
 export * from "./output";
 export * from "./halt";
+export * from "./chat";

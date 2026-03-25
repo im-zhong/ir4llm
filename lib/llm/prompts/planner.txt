@@ -14,6 +14,7 @@ Instruction Set:
 - READ(source_id: str) → Read from a SEARCH result, args: {"source_id": "step_X"} (must reference a SEARCH step id)
 - VERIFY(min_sources: int) → Verify minimum source count, args: {"min_sources": 2}
 - SUMMARIZE(style: str) → Summarize findings, args: {"style": "concise"}
+- CHAT(prompt: str) → Generate content using LLM, args: {"prompt": "what to generate"}
 - OUTPUT() → Return final result, args: {} (no on_success/on_failure)
 - HALT(reason: str) → Stop execution, args: {"reason": "why stopped"} (MUST be last step)
 

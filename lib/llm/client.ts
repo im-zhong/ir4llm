@@ -111,6 +111,38 @@ export class LLMClient {
   }
 
   /**
+   * Generate text from a prompt (non-streaming).
+   */
+  async generateText(prompt: string): Promise<string> {
+    const response = await this.client.messages.create({
+      model: "claude-sonnet-4-6",
+      max_tokens: 4096,
+      messages: [{ role: "user" as const, content: prompt }],
+    });
+
+    const content = response.content[0];
+    return content.type === "text" ? content.text.trim() : "";
+  }
+
+  /**
+   * Stream chat responses from Anthropic API.
+   */
+  async *chatStream(messages: Array<{ role: "user" | "assistant"; content: string }>): AsyncGenerator<string, void, unknown> {
+    const stream = await this.client.messages.create({
+      model: "claude-sonnet-4-6",
+      max_tokens: 4096,
+      messages: messages as any,
+      stream: true,
+    });
+
+    for await (const event of stream) {
+      if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+        yield event.delta.text;
+      }
+    }
+  }
+
+  /**
    * Load prompt template from file.
    */
   private async loadPrompt(filename: string): Promise<string> {

@@ -2,8 +2,15 @@
  * Unit tests for operations.
  */
 
-import { describe, it, expect, beforeEach } from "vitest"
-import { opSearch, opRead, opVerify, opSummarize, opOutput, opHalt } from "../../operations"
+import { describe, it, expect, beforeEach, vi } from "vitest"
+import { opSearch, opRead, opVerify, opSummarize, opOutput, opHalt, opChat } from "../../operations"
+
+// Mock the LLM client for CHAT operation tests
+vi.mock("../../llm/client", () => ({
+  llmClient: {
+    generateText: vi.fn().mockResolvedValue("Test response from LLM"),
+  },
+}))
 
 describe("opSearch", () => {
   it("should execute SEARCH operation", async () => {
@@ -190,5 +197,40 @@ describe("opHalt", () => {
     }
 
     await expect(opHalt(context, {})).rejects.toThrow("HALT operation requires 'reason' argument")
+  })
+})
+
+describe("opChat", () => {
+  it("should execute CHAT operation with valid prompt", async () => {
+    const context = {
+      variables: {},
+      artifacts: {},
+      messages: [],
+    }
+
+    const result = await opChat(context, { prompt: "Test prompt" })
+
+    expect(typeof result).toBe("string")
+    expect(result).toBe("Test response from LLM")
+  })
+
+  it("should throw error without prompt", async () => {
+    const context = {
+      variables: {},
+      artifacts: {},
+      messages: [],
+    }
+
+    await expect(opChat(context, {})).rejects.toThrow("CHAT operation requires 'prompt' argument")
+  })
+
+  it("should throw error with non-string prompt", async () => {
+    const context = {
+      variables: {},
+      artifacts: {},
+      messages: [],
+    }
+
+    await expect(opChat(context, { prompt: 123 })).rejects.toThrow("CHAT operation requires 'prompt' argument")
   })
 })

@@ -40,6 +40,7 @@ export class PlanValidator {
     "SUMMARIZE",
     "OUTPUT",
     "HALT",
+    "CHAT",
   ]);
 
   /**
@@ -116,6 +117,11 @@ export class PlanValidator {
         case "VERIFY":
           if (step.args.min_sources === undefined) {
             result.addError(`Step ${step.id} (VERIFY) missing required arg 'min_sources'`);
+          }
+          break;
+        case "CHAT":
+          if (!step.args.prompt) {
+            result.addError(`Step ${step.id} (CHAT) missing required arg 'prompt'`);
           }
           break;
         case "HALT":
