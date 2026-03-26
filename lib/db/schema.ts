@@ -164,3 +164,74 @@ export const graphs = sqliteTable(
 // Type exports for graphs
 export type Graph = typeof graphs.$inferSelect;
 export type NewGraph = typeof graphs.$inferInsert;
+
+/**
+ * Planning sessions table - stores plan mode conversations and state.
+ */
+export const planningSessions = sqliteTable(
+  "planning_sessions",
+  {
+    session_id: text("session_id").primaryKey(),
+    task_id: text("task_id").notNull(),
+    user_goal: text("user_goal").notNull(),
+    conversation_history: text("conversation_history", { mode: "json" })
+      .notNull()
+      .$type<
+        Array<{
+          role: "assistant" | "user";
+          content: string;
+          timestamp: string;
+          question?: Question;
+          answer?: Answer;
+        }>
+      >(),
+    graph_snapshot: text("graph_snapshot", { mode: "json" })
+      .notNull()
+      .$type<{
+        nodes: Record<string, any>;
+        edges: any[];
+      }>(),
+    variables: text("variables", { mode: "json" })
+      .notNull()
+      .$type<Record<string, any>>(),
+    phase: text("phase")
+      .notNull()
+      .$type<"planning" | "executing" | "completed">(),
+    created_at: text("created_at").notNull(),
+    updated_at: text("updated_at").notNull(),
+  },
+  (table) => ({
+    task_id_idx: index("planning_sessions_task_id_idx").on(table.task_id),
+    created_at_idx: index("planning_sessions_created_at_idx").on(table.created_at),
+  })
+);
+
+// Type exports for planning sessions
+export type PlanningSession = typeof planningSessions.$inferSelect;
+export type NewPlanningSession = typeof planningSessions.$inferInsert;
+
+/**
+ * Question types for plan mode.
+ */
+export type QuestionType = "single-choice" | "multiple-choice" | "boolean" | "text";
+
+/**
+ * Question interface for plan mode.
+ */
+export interface Question {
+  id: string;
+  type: QuestionType;
+  question: string;
+  options?: string[];
+  context?: string;
+  required: boolean;
+}
+
+/**
+ * Answer interface for plan mode.
+ */
+export interface Answer {
+  question_id: string;
+  answer: string | string[] | boolean;
+  timestamp: string;
+}

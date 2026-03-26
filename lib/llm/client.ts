@@ -192,6 +192,155 @@ export class LLMClient {
   }
 
   /**
+   * Generate a planning question based on current state.
+   */
+  async generatePlanQuestion(
+    userGoal: string,
+    currentGraph: { nodes: Record<string, any>; edges: any[] },
+    variables: Record<string, any>,
+    conversationHistory: Array<{ role: string; content: string }>
+  ): Promise<{ id: string; type: string; question: string; options?: string[]; context?: string; required: boolean }> {
+    const prompt = await this.loadPrompt("plan-mode-question.txt").then((p) =>
+      p
+        .replace("{user_goal}", userGoal)
+        .replace("{current_graph}", JSON.stringify(currentGraph, null, 2))
+        .replace("{variables}", JSON.stringify(variables, null, 2))
+        .replace("{conversation_history}", JSON.stringify(conversationHistory, null, 2))
+    );
+
+    const response = await this.client.messages.create({
+      model: "claude-sonnet-4-6",
+      max_tokens: 2048,
+      messages: [{ role: "user", content: prompt }],
+    });
+
+    try {
+      let content = response.content[0].type === "text" ? response.content[0].text : "";
+      content = content.trim();
+      if (content.startsWith("```json")) {
+        content = content.slice(7);
+      }
+      if (content.startsWith("```")) {
+        content = content.slice(3);
+      }
+      if (content.endsWith("```")) {
+        content = content.slice(0, -3);
+      }
+      content = content.trim();
+
+      const questionData = JSON.parse(content);
+      return questionData;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Failed to parse LLM output as Question: ${message}`);
+    }
+  }
+
+  /**
+   * Process a user's answer and update the graph.
+   */
+  async processPlanAnswer(
+    userGoal: string,
+    currentGraph: { nodes: Record<string, any>; edges: any[] },
+    variables: Record<string, any>,
+    question: { id: string; type: string; question: string; options?: string[]; context?: string; required: boolean },
+    answer: string | string[] | boolean
+  ): Promise<{
+    graph_snapshot: { nodes: Record<string, any>; edges: any[] };
+    variables: Record<string, any>;
+    message: string;
+    is_complete: boolean;
+    errors?: string[];
+  }> {
+    const prompt = await this.loadPrompt("plan-mode-process-answer.txt").then((p) =>
+      p
+        .replace("{user_goal}", userGoal)
+        .replace("{current_graph}", JSON.stringify(currentGraph, null, 2))
+        .replace("{variables}", JSON.stringify(variables, null, 2))
+        .replace("{question}", JSON.stringify(question, null, 2))
+        .replace("{answer}", JSON.stringify(answer))
+    );
+
+    const response = await this.client.messages.create({
+      model: "claude-sonnet-4-6",
+      max_tokens: 4096,
+      messages: [{ role: "user", content: prompt }],
+    });
+
+    try {
+      let content = response.content[0].type === "text" ? response.content[0].text : "";
+      content = content.trim();
+      if (content.startsWith("```json")) {
+        content = content.slice(7);
+      }
+      if (content.startsWith("```")) {
+        content = content.slice(3);
+      }
+      if (content.endsWith("```")) {
+        content = content.slice(0, -3);
+      }
+      content = content.trim();
+
+      const processData = JSON.parse(content);
+      return processData;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Failed to parse LLM output as ProcessData: ${message}`);
+    }
+  }
+
+  /**
+   * Suggest graph modifications based on user request.
+   */
+  async suggestGraphModification(
+    userGoal: string,
+    currentGraph: { nodes: Record<string, any>; edges: any[] },
+    variables: Record<string, any>,
+    userRequest: string
+  ): Promise<{
+    graph_snapshot: { nodes: Record<string, any>; edges: any[] };
+    variables: Record<string, any>;
+    message: string;
+    is_complete: boolean;
+    errors?: string[];
+  }> {
+    const prompt = await this.loadPrompt("plan-mode-suggest-modification.txt").then((p) =>
+      p
+        .replace("{user_goal}", userGoal)
+        .replace("{current_graph}", JSON.stringify(currentGraph, null, 2))
+        .replace("{variables}", JSON.stringify(variables, null, 2))
+        .replace("{user_request}", userRequest)
+    );
+
+    const response = await this.client.messages.create({
+      model: "claude-sonnet-4-6",
+      max_tokens: 4096,
+      messages: [{ role: "user", content: prompt }],
+    });
+
+    try {
+      let content = response.content[0].type === "text" ? response.content[0].text : "";
+      content = content.trim();
+      if (content.startsWith("```json")) {
+        content = content.slice(7);
+      }
+      if (content.startsWith("```")) {
+        content = content.slice(3);
+      }
+      if (content.endsWith("```")) {
+        content = content.slice(0, -3);
+      }
+      content = content.trim();
+
+      const modificationData = JSON.parse(content);
+      return modificationData;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Failed to parse LLM output as ModificationData: ${message}`);
+    }
+  }
+
+  /**
    * Load prompt template from file.
    */
   private async loadPrompt(filename: string): Promise<string> {

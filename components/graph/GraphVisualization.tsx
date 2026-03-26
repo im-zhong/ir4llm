@@ -5,7 +5,7 @@
 
 'use client';
 
-import React, { useCallback, useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useRef, useImperativeHandle, forwardRef } from 'react';
 import ReactFlow, {
   Node,
   Edge,
@@ -20,7 +20,12 @@ import ReactFlow, {
   NodeChange,
   MarkerType,
   BackgroundVariant,
+  ReactFlowInstance,
 } from 'reactflow';
+
+export interface GraphVisualizationRef {
+  fitView: (options?: { padding?: number; duration?: number }) => void;
+}
 import 'reactflow/dist/style.css';
 
 import { GraphStructure } from '@/lib/models/graph';
@@ -44,33 +49,57 @@ interface GraphVisualizationProps {
   onConnect?: (connection: Connection) => void;
   direction?: 'TB' | 'LR';
   highlightedNodes?: string[];
+  autoUpdateLayout?: boolean;
+  animatedUpdates?: boolean;
+  highlightRecentChanges?: boolean;
 }
 
-export default function GraphVisualization({
-  graphData,
-  readOnly = false,
-  onNodeClick,
-  onNodeEdit,
-  onNodesChange,
-  onEdgesChange,
-  onConnect,
-  direction = 'TB',
-  highlightedNodes = [],
-}: GraphVisualizationProps) {
-  const { getLayoutedElements } = useGraphLayout();
+const GraphVisualizationComponent = forwardRef<GraphVisualizationRef, GraphVisualizationProps>(
+  function GraphVisualization({
+    graphData,
+    readOnly = false,
+    onNodeClick,
+    onNodeEdit,
+    onNodesChange,
+    onEdgesChange,
+    onConnect,
+    direction = 'TB',
+    highlightedNodes = [],
+    autoUpdateLayout = true,
+    animatedUpdates = true,
+    highlightRecentChanges = false,
+  }: GraphVisualizationProps, ref) {
+    const { getLayoutedElements } = useGraphLayout();
+    const reactFlowInstance = useRef<ReactFlowInstance<Node, Edge> | null>(null);
+    const previousGraphData = useRef<GraphStructure | undefined>(undefined);
+    const recentChangesRef = useRef<Set<string>>(new Set());
+
+    // Expose fitView method via ref
+    useImperativeHandle(ref, () => ({
+      fitView: (options) => {
+        reactFlowInstance.current?.fitView(options);
+      },
+    }));
 
   // Convert GraphStructure to React Flow format
   const graphToReactFlow = useCallback(
     (graph: GraphStructure): { nodes: Node[]; edges: Edge[] } => {
-      const nodes: Node[] = Object.entries(graph.nodes).map(([id, node]) => ({
-        id,
-        type: node.type,
-        position: node.position || { x: 0, y: 0 },
-        data: {
-          ...node,
-          status: highlightedNodes.includes(id) ? 'running' : 'pending',
-        },
-      }));
+      const nodes: Node[] = Object.entries(graph.nodes).map(([id, node]) => {
+        const isHighlighted = highlightedNodes.includes(id);
+        const isRecent = highlightRecentChanges && recentChangesRef.current.has(id);
+
+        return {
+          id,
+          type: node.type,
+          position: node.position || { x: 0, y: 0 },
+          data: {
+            ...node,
+            status: isHighlighted ? 'running' : 'pending',
+          },
+          className: isRecent ? 'recent-change' : '',
+          animated: animatedUpdates && isHighlighted,
+        };
+      });
 
       const edges: Edge[] = graph.edges.map((edge, index) => ({
         id: `e${edge.from}-${edge.to}-${index}`,
@@ -80,11 +109,12 @@ export default function GraphVisualization({
         labelStyle: { fill: '#64748b', fontSize: 11, fontWeight: 500 },
         labelBgStyle: { fill: '#f1f5f9', fillOpacity: 0.8 },
         ...edgeOptions,
+        animated: animatedUpdates,
       }));
 
       return { nodes, edges };
     },
-    [highlightedNodes]
+    [highlightedNodes, animatedUpdates, highlightRecentChanges]
   );
 
   // Initialize empty state and sync from graphData
@@ -93,12 +123,37 @@ export default function GraphVisualization({
 
   useEffect(() => {
     if (graphData) {
+      // Detect recent changes if highlightRecentChanges is enabled
+      if (highlightRecentChanges && previousGraphData.current) {
+        const currentNodes = new Set(Object.keys(graphData.nodes));
+        const previousNodes = new Set(Object.keys(previousGraphData.current.nodes));
+
+        // Newly added nodes
+        currentNodes.forEach(nodeId => {
+          if (!previousNodes.has(nodeId)) {
+            recentChangesRef.current.add(nodeId);
+          }
+        });
+
+        // Clear recent changes after a delay
+        setTimeout(() => {
+          recentChangesRef.current.clear();
+        }, 5000);
+      }
+
       const { nodes: flowNodes, edges: flowEdges } = graphToReactFlow(graphData);
-      const { nodes: layoutedNodes } = getLayoutedElements(flowNodes, flowEdges, direction);
-      setNodes(layoutedNodes);
+
+      if (autoUpdateLayout) {
+        const { nodes: layoutedNodes } = getLayoutedElements(flowNodes, flowEdges, direction);
+        setNodes(layoutedNodes);
+      } else {
+        setNodes(flowNodes);
+      }
+
       setEdges(flowEdges);
+      previousGraphData.current = graphData;
     }
-  }, [graphData, graphToReactFlow, getLayoutedElements, direction]);
+  }, [graphData, graphToReactFlow, getLayoutedElements, direction, autoUpdateLayout, highlightRecentChanges]);
 
   const onConnectCallback = useCallback(
     (connection: Connection) => {
@@ -141,6 +196,9 @@ export default function GraphVisualization({
       <ReactFlow
         nodes={nodes}
         edges={edges}
+        onInit={(instance) => {
+          reactFlowInstance.current = instance;
+        }}
         onNodesChange={readOnly ? undefined : onNodesChangeCallback}
         onEdgesChange={readOnly ? undefined : onEdgesChangeCallback}
         onConnect={readOnly ? undefined : onConnectCallback}
@@ -181,4 +239,8 @@ export default function GraphVisualization({
       </ReactFlow>
     </div>
   );
-}
+});
+
+GraphVisualizationComponent.displayName = 'GraphVisualization';
+
+export default GraphVisualizationComponent;

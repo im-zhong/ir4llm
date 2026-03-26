@@ -8,3 +8,4 @@ export * from "./graph-repository";
 export * from "./event-repository";
 export * from "./checkpoint-repository";
 export * from "./context-repository";
+export * from "./planning-session-repository";

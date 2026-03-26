@@ -22,3 +22,9 @@ export async function getPlanRepository() {
   const repositories = await import("./repositories");
   return repositories.planRepository;
 }
+
+export async function getPlanningSessionRepository() {
+  const repositories = await import("./repositories");
+  return repositories.planningSessionRepository;
+}
+
