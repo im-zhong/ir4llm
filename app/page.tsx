@@ -3,9 +3,6 @@
 import * as React from "react"
 import { MessageBubble, type ChatMessage } from "@/components/ui/message-bubble"
 import { MessageList } from "@/components/ui/message-list"
-// Temporarily removed ChatInput due to build issues
-// import { ChatInput } from "@/components/ui/chat-input"
-import { EmptyState } from "@/components/ui/empty-state"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -13,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Card, CardContent } from "@/components/ui/card"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Select,
   SelectContent,
@@ -21,13 +18,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import { MessageSquare, Zap, Settings, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -44,9 +34,6 @@ export default function Home() {
   const [apiKey, setApiKey] = React.useState("")
   const messagesEndRef = React.useRef<HTMLDivElement>(null)
   const [inputValue, setInputValue] = React.useState("")
-  const handleChatInputChange = (value: string) => {
-    // ChatInput change handler - currently unused
-  }
 
   // Load chat history and settings on mount
   React.useEffect(() => {
