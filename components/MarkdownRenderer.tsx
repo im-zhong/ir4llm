@@ -77,6 +77,19 @@ export function MarkdownRenderer({ content, className = '' }: MarkdownRendererPr
 
           // Paragraphs with better spacing
           p({ children }) {
+            // Check if children contain block-level elements (which can't be inside <p>)
+            const hasBlockElement = React.Children.toArray(children).some((child: any) => {
+              if (React.isValidElement(child)) {
+                return ['div', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'ul', 'ol', 'table', 'hr', 'img'].includes(child.type)
+              }
+              return false
+            })
+
+            // If children contain block elements, render without <p> wrapper
+            if (hasBlockElement) {
+              return <>{children}</>
+            }
+
             return <p className="mb-3 leading-relaxed text-gray-700 dark:text-gray-300">{children}</p>
           },
 

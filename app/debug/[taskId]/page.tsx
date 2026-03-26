@@ -119,14 +119,14 @@ export default function DebugPage({ params }: { params: Promise<{ taskId: string
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className="h-full overflow-hidden bg-gray-50 flex items-center justify-center">
         <p className="text-gray-500">Loading...</p>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="h-full overflow-hidden bg-gray-50">
       <NavigationHeader
         title="Task Inspection"
         subtitle={`Task ID: ${taskId}`}

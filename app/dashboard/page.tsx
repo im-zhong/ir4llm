@@ -1,35 +1,30 @@
-/**
- * Dashboard page - List and manage tasks.
- */
-
 "use client"
 
-import { useEffect, useState } from "react"
+import * as React from "react"
 import { useRouter } from "next/navigation"
+import { PageHeader } from "@/components/ui/page-header"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { CreateTaskForm } from "@/components/CreateTaskForm"
-import { TaskCard } from "@/components/TaskCard"
-import { StatusBadge } from "@/components/StatusBadge"
-import { AppSidebar } from "@/components/app-sidebar"
+import { TaskTable, type Task } from "@/components/ui/task-table"
+import { CreateTaskForm } from "@/components/ui/create-task-form"
+import { StatusBadge } from "@/components/ui/status-badge"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Network, Sparkles } from "lucide-react"
 import Link from "next/link"
 
-export interface Task {
+interface DashboardTask {
   task_id: string
   user_input: string
   constraints: Record<string, any>
   created_at: string
-}
-
-export interface TaskWithState extends Task {
-  status: string
+  status?: string
 }
 
 export default function DashboardPage() {
-  const [tasks, setTasks] = useState<TaskWithState[]>([])
-  const [loading, setLoading] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
+  const [tasks, setTasks] = React.useState<DashboardTask[]>([])
+  const [loading, setLoading] = React.useState(true)
+  const [error, setError] = React.useState<string | undefined>(undefined)
   const router = useRouter()
 
   const navigateTo = (path: string) => {
@@ -43,15 +38,15 @@ export default function DashboardPage() {
       if (!response.ok) {
         const errorText = await response.text()
         console.error("API Error:", response.status, errorText)
+        setError(`Failed to fetch tasks: ${response.status}`)
         return
       }
 
       const data = await response.json()
-      console.log("Tasks data:", data.tasks)
 
       // Fetch task states for each task
       const tasksWithState = await Promise.all(
-        data.tasks.map(async (task: Task) => {
+        data.tasks.map(async (task: DashboardTask) => {
           try {
             const stateResponse = await fetch(`/api/tasks/${task.task_id}`)
             const stateData = await stateResponse.json()
@@ -66,31 +61,37 @@ export default function DashboardPage() {
       )
 
       setTasks(tasksWithState)
+      setError(undefined)
     } catch (error) {
       console.error("Error fetching tasks:", error)
+      setError("Failed to fetch tasks. Please try again.")
+    } finally {
+      setLoading(false)
     }
   }
 
-  const handleCreateTask = async (userInput: string, constraints?: Record<string, any>) => {
-    setLoading(true)
+  const handleCreateTask = async (data: { name: string; description: string; constraints?: string }) => {
     try {
+      const constraintsObj = data.constraints ? JSON.parse(data.constraints) : undefined
+
       const response = await fetch("/api/tasks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_input: userInput, constraints }),
+        body: JSON.stringify({
+          user_input: data.description,
+          constraints: constraintsObj,
+        }),
       })
 
       if (response.ok) {
         await fetchTasks()
       } else {
         const error = await response.json()
-        alert(error.error || "Failed to create task")
+        setError(error.error || "Failed to create task")
       }
     } catch (error) {
       console.error("Error creating task:", error)
-      alert("Failed to create task")
-    } finally {
-      setLoading(false)
+      setError("Failed to create task. Please try again.")
     }
   }
 
@@ -104,15 +105,50 @@ export default function DashboardPage() {
         await fetchTasks()
       } else {
         const error = await response.json()
-        alert(error.error || "Failed to run task")
+        setError(error.error || "Failed to run task")
       }
     } catch (error) {
       console.error("Error running task:", error)
-      alert("Failed to run task")
+      setError("Failed to run task. Please try again.")
     }
   }
 
-  useEffect(() => {
+  const handleInspectTask = (taskId: string) => {
+    navigateTo(`/debug/${taskId}`)
+  }
+
+  const handleDeleteTask = async (taskId: string) => {
+    if (!confirm("Are you sure you want to delete this task?")) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/tasks/${taskId}`, {
+        method: "DELETE",
+      })
+
+      if (response.ok) {
+        setTasks((prev) => prev.filter((t) => t.task_id !== taskId))
+      } else {
+        setError("Failed to delete task")
+      }
+    } catch (error) {
+      console.error("Error deleting task:", error)
+      setError("Failed to delete task. Please try again.")
+    }
+  }
+
+  // Convert DashboardTask to Task for TaskTable
+  const convertToTask = (dashboardTask: DashboardTask): Task => ({
+    id: dashboardTask.task_id,
+    name: dashboardTask.task_id,
+    description: dashboardTask.user_input,
+    status: (dashboardTask.status || "pending") as Task["status"],
+    createdAt: new Date(dashboardTask.created_at),
+    updatedAt: new Date(dashboardTask.created_at),
+  })
+
+  React.useEffect(() => {
     fetchTasks()
 
     // Auto-refresh every 5 seconds
@@ -121,132 +157,127 @@ export default function DashboardPage() {
   }, [])
 
   return (
-    <AppSidebar
-      actions={
-        <Button
-          onClick={() => setRefreshing(true)}
-          size="sm"
-          className="w-full"
-        >
-          {refreshing ? "Refreshing..." : "Refresh"}
-        </Button>
-      }
-    >
-      <div className="max-w-7xl mx-auto px-4 py-8">
+    <div className="flex flex-col h-full overflow-hidden bg-background">
+      <div className="flex-1 container mx-auto px-4 py-8 max-w-7xl">
+        <PageHeader
+          title="Dashboard"
+          description="Manage your IR4LLM tasks and executions"
+          actions={
+            <Button onClick={fetchTasks} variant="outline" size="sm">
+              Refresh
+            </Button>
+          }
+        />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        {error && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Sidebar - Create Task Form */}
           <div className="lg:col-span-1">
-            <CreateTaskForm onCreateTask={handleCreateTask} loading={loading} />
+            <CreateTaskForm onSubmit={handleCreateTask} error={error} />
           </div>
 
           {/* Main Content - Features & Task List */}
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-2 space-y-8">
             {/* Features Section */}
-            <div className="mb-8">
+            <div>
               <h2 className="text-xl font-semibold mb-4">Features</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Link href="/graph-demo" className="block">
-                  <Card className="hover:border-blue-500 hover:shadow-md transition-all duration-200 cursor-pointer">
-                    <CardContent className="p-5">
+                <Link href="/graph-demo">
+                  <Card className="hover:shadow-md transition-all cursor-pointer group">
+                    <CardHeader>
                       <div className="flex items-start gap-3">
-                        <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                          <Network className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                        <div className="p-2 bg-primary/10 rounded-lg group-hover:bg-primary/20 transition-colors">
+                          <Network className="w-5 h-5 text-primary" />
                         </div>
                         <div className="flex-1">
-                          <h3 className="font-semibold text-lg mb-1">Graph Visualization</h3>
-                          <p className="text-sm text-gray-600 dark:text-gray-400">
-                            Interactive graph demo with node editing, layout switching, and execution simulation
-                          </p>
+                          <CardTitle className="text-lg">Graph Visualization</CardTitle>
+                          <CardDescription>
+                            Interactive graph demo with node editing, layout
+                            switching, and execution simulation
+                          </CardDescription>
                         </div>
                       </div>
-                    </CardContent>
+                    </CardHeader>
                   </Card>
                 </Link>
 
-                <Link href="/plan-mode" className="block">
-                  <Card className="hover:border-purple-500 hover:shadow-md transition-all duration-200 cursor-pointer">
-                    <CardContent className="p-5">
+                <Link href="/plan-mode">
+                  <Card className="hover:shadow-md transition-all cursor-pointer group">
+                    <CardHeader>
                       <div className="flex items-start gap-3">
-                        <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                          <Sparkles className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                        <div className="p-2 bg-primary/10 rounded-lg group-hover:bg-primary/20 transition-colors">
+                          <Sparkles className="w-5 h-5 text-primary" />
                         </div>
                         <div className="flex-1">
-                          <h3 className="font-semibold text-lg mb-1">Plan Mode</h3>
-                          <p className="text-sm text-gray-600 dark:text-gray-400">
-                            Conversational graph building with two-phase workflow and real-time visualization
-                          </p>
+                          <CardTitle className="text-lg">Plan Mode</CardTitle>
+                          <CardDescription>
+                            Conversational graph building with two-phase workflow
+                            and real-time visualization
+                          </CardDescription>
                         </div>
                       </div>
-                    </CardContent>
+                    </CardHeader>
                   </Card>
                 </Link>
               </div>
             </div>
 
-            <div className="mb-6 flex items-center justify-between">
-              <h2 className="text-xl font-semibold">Tasks ({tasks.length})</h2>
+            {/* Task List */}
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-semibold">
+                  Tasks ({tasks.length})
+                </h2>
+              </div>
+
+              {loading ? (
+                <div className="space-y-4">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex gap-4 p-4 border rounded-lg">
+                      <Skeleton className="h-8 w-8 flex-shrink-0 rounded-full" />
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-4 w-1/4" />
+                        <Skeleton className="h-4 w-1/3" />
+                        <Skeleton className="h-4 w-1/5" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : tasks.length === 0 ? (
+                <Card>
+                  <CardContent className="py-12">
+                    <div className="text-center">
+                      <Network className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                      <h3 className="text-lg font-semibold mb-2">
+                        No tasks yet
+                      </h3>
+                      <p className="text-sm text-muted-foreground mb-4">
+                        Create your first task to get started
+                      </p>
+                      <Button onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+                        Create Task
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
+                <TaskTable
+                  tasks={tasks.map(convertToTask)}
+                  loading={loading}
+                  onRun={handleRunTask}
+                  onInspect={handleInspectTask}
+                  onDelete={handleDeleteTask}
+                />
+              )}
             </div>
-
-            {tasks.length === 0 ? (
-              <div className="text-center py-12 text-gray-500">
-                <p className="text-lg">No tasks yet</p>
-                <p className="text-sm">Create your first task to get started</p>
-              </div>
-            ) : (
-              <div className="grid gap-4">
-                {tasks.map((task) => (
-                  <Card key={task.task_id}>
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between mb-2">
-                        <div className="flex-1">
-                          <h3 className="font-semibold text-lg">{task.task_id}</h3>
-                          <p className="text-sm text-gray-600 mt-1">
-                            {task.user_input.length > 200
-                              ? task.user_input.substring(0, 200) + "..."
-                              : task.user_input}
-                          </p>
-                        </div>
-                        <StatusBadge status={task.status as any} />
-                      </div>
-
-                      <div className="flex items-center justify-between mt-4">
-                        <span className="text-sm text-gray-500">
-                          {new Date(task.created_at).toLocaleString()}
-                        </span>
-                        <div className="flex gap-2">
-                          {task.status === "pending" && (
-                            <Button
-                              size="sm"
-                              onClick={() => handleRunTask(task.task_id)}
-                            >
-                              Run Task
-                            </Button>
-                          )}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => navigateTo(`/pipeline/${task.task_id}`)}
-                          >
-                            Pipeline
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => navigateTo(`/debug/${task.task_id}`)}
-                          >
-                            Inspect
-                          </Button>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
           </div>
         </div>
       </div>
-    </AppSidebar>
+    </div>
   )
 }
