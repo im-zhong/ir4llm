@@ -5,7 +5,7 @@
 
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import ReactFlow, {
   Node,
   Edge,
@@ -87,29 +87,18 @@ export default function GraphVisualization({
     [highlightedNodes]
   );
 
-  // Initialize nodes and edges from graphData
-  const [initialNodes, setInitialNodes] = useState<Node[]>([]);
-  const [initialEdges, setInitialEdges] = useState<Edge[]>([]);
+  // Initialize empty state and sync from graphData
+  const [nodes, setNodes, onNodesChangeInternal] = useNodesState([]);
+  const [edges, setEdges, onEdgesChangeInternal] = useEdgesState([]);
 
   useEffect(() => {
     if (graphData) {
-      const { nodes, edges } = graphToReactFlow(graphData);
-      const { nodes: layoutedNodes } = getLayoutedElements(nodes, edges, direction);
-      setInitialNodes(layoutedNodes);
-      setInitialEdges(edges);
+      const { nodes: flowNodes, edges: flowEdges } = graphToReactFlow(graphData);
+      const { nodes: layoutedNodes } = getLayoutedElements(flowNodes, flowEdges, direction);
+      setNodes(layoutedNodes);
+      setEdges(flowEdges);
     }
   }, [graphData, graphToReactFlow, getLayoutedElements, direction]);
-
-  const [nodes, setNodes, onNodesChangeInternal] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChangeInternal] = useEdgesState(initialEdges);
-
-  // Re-layout when direction changes
-  useEffect(() => {
-    if (nodes.length > 0) {
-      const { nodes: layoutedNodes } = getLayoutedElements(nodes, edges, direction);
-      setNodes(layoutedNodes);
-    }
-  }, [direction, nodes, edges, getLayoutedElements, setNodes]);
 
   const onConnectCallback = useCallback(
     (connection: Connection) => {
