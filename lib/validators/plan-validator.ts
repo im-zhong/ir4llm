@@ -41,6 +41,7 @@ export class PlanValidator {
     "OUTPUT",
     "HALT",
     "CHAT",
+    "TOOL",
   ]);
 
   /**
@@ -127,6 +128,19 @@ export class PlanValidator {
         case "HALT":
           if (!step.args.reason) {
             result.addError(`Step ${step.id} (HALT) missing required arg 'reason'`);
+          }
+          break;
+        case "TOOL":
+          if (!step.args.tool_type) {
+            result.addError(`Step ${step.id} (TOOL) missing required arg 'tool_type'`);
+          }
+          if (!step.args.tool_definition) {
+            result.addError(`Step ${step.id} (TOOL) missing required arg 'tool_definition'`);
+          }
+          // Validate tool_type is allowed
+          const allowedTypes = ["cli", "code", "api", "file_ops"];
+          if (step.args.tool_type && !allowedTypes.includes(step.args.tool_type)) {
+            result.addError(`Step ${step.id} (TOOL) has invalid tool_type '${step.args.tool_type}'. Allowed: ${allowedTypes.join(", ")}`);
           }
           break;
       }

@@ -9,6 +9,8 @@ import { fileURLToPath } from "url";
 
 import type { Plan } from "../models";
 import { PlanImpl } from "../models";
+import type { GraphIR } from "../models/graph";
+import { GraphIRImpl } from "../models/graph";
 
 // Get current directory (works in both ESM and CommonJS)
 const __filename = fileURLToPath(import.meta.url);
@@ -80,6 +82,53 @@ export class LLMClient {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(`Failed to parse LLM output as Plan: ${message}`);
+    }
+  }
+
+  /**
+   * Generate graph-based IR from natural language input.
+   */
+  async generateGraph(userInput: string, taskId: string): Promise<GraphIR> {
+    const prompt = await this.loadPrompt("graph-planner.txt").then((p) =>
+      p.replace("{input}", userInput)
+    );
+
+    const response = await this.client.messages.create({
+      model: "claude-sonnet-4-6",
+      max_tokens: 8192, // Larger token limit for graphs
+      messages: [{ role: "user", content: prompt }],
+    });
+
+    try {
+      // Extract JSON from response
+      let content = response.content[0].type === "text" ? response.content[0].text : "";
+      // Remove markdown code blocks if present
+      content = content.trim();
+      if (content.startsWith("```json")) {
+        content = content.slice(7);
+      }
+      if (content.startsWith("```")) {
+        content = content.slice(3);
+      }
+      if (content.endsWith("```")) {
+        content = content.slice(0, -3);
+      }
+      content = content.trim();
+
+      const graphData = JSON.parse(content);
+      graphData.task_id = taskId;
+
+      return new GraphIRImpl(
+        graphData.task_id,
+        {
+          nodes: graphData.graph.nodes,
+          edges: graphData.graph.edges,
+        },
+        new Date()
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Failed to parse LLM output as Graph: ${message}`);
     }
   }
 

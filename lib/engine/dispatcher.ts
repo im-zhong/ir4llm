@@ -12,6 +12,7 @@ import {
   opOutput,
   opHalt,
   opChat,
+  opTool,
 } from "../operations";
 
 /**
@@ -44,6 +45,7 @@ export class Dispatcher {
     OUTPUT: opOutput,
     HALT: opHalt,
     CHAT: opChat,
+    TOOL: opTool,
   };
 
   /**

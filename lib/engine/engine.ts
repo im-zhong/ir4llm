@@ -311,6 +311,11 @@ export class Engine {
         context.artifacts[`chat_${step.id}`] = (result as string).substring(0, 500);
         break;
 
+      case "TOOL":
+        context.variables[`tool_${step.id}`] = result;
+        context.artifacts[`tool_${step.id}`] = JSON.stringify(result).substring(0, 500);
+        break;
+
       case "OUTPUT":
         // Output doesn't need to store anything
         break;
