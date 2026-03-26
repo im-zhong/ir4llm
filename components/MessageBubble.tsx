@@ -5,9 +5,9 @@
 "use client"
 
 import React from 'react'
-import { Copy, Check } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { MarkdownRenderer } from './MarkdownRenderer'
+import { StreamingIndicator } from './StreamingIndicator'
+import { MessageActions } from './MessageActions'
 
 export interface ChatMessage {
   id: string
@@ -15,27 +15,38 @@ export interface ChatMessage {
   content: string
   timestamp: Date
   isStreaming?: boolean
+  status?: 'sent' | 'delivered' | 'read' | 'error' | 'streaming'
+  rating?: 'up' | 'down' | null
+  error?: string
 }
 
 interface MessageBubbleProps {
   message: ChatMessage
   onCopy?: (content: string) => void
+  onRegenerate?: (messageId: string) => void
+  onRate?: (messageId: string, rating: 'up' | 'down') => void
 }
 
-export function MessageBubble({ message, onCopy }: MessageBubbleProps) {
-  const [copied, setCopied] = React.useState(false)
+export function MessageBubble({ message, onCopy, onRegenerate, onRate }: MessageBubbleProps) {
   const isUser = message.role === 'user'
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(message.content)
-    setCopied(true)
-    onCopy?.(message.content)
-    setTimeout(() => setCopied(false), 2000)
+  const formatTimestamp = (timestamp: Date) => {
+    const now = new Date()
+    const diff = now.getTime() - timestamp.getTime()
+    const minutes = Math.floor(diff / 60000)
+    const hours = Math.floor(diff / 3600000)
+    const days = Math.floor(diff / 86400000)
+
+    if (minutes < 1) return 'Just now'
+    if (minutes < 60) return `${minutes}m ago`
+    if (hours < 24) return `${hours}h ago`
+    if (days < 7) return `${days}d ago`
+    return timestamp.toLocaleDateString([], { month: 'short', day: 'numeric' })
   }
 
   return (
     <div
-      className={`flex gap-4 mb-5 ${isUser ? 'animate-slide-right' : 'animate-slide-left'}`}
+      className={`flex gap-4 mb-5 group ${isUser ? 'animate-slide-right' : 'animate-slide-left'}`}
     >
       {/* Avatar */}
       <div
@@ -57,7 +68,7 @@ export function MessageBubble({ message, onCopy }: MessageBubbleProps) {
       </div>
 
       {/* Message Content */}
-      <div className={`flex-1 max-w-[80%] ${isUser ? 'flex justify-end' : ''}`}>
+      <div className={`flex-1 max-w-[85%] ${isUser ? 'flex justify-end' : ''}`}>
         <div
           className={`rounded-2xl px-5 py-3 shadow-sm ${
             isUser
@@ -71,80 +82,44 @@ export function MessageBubble({ message, onCopy }: MessageBubbleProps) {
               <p className="text-sm font-medium whitespace-pre-wrap leading-relaxed">
                 {message.content}
               </p>
-              {message.isStreaming && (
-                <div className="inline-flex gap-1 ml-2">
-                  {[0, 1, 2].map((i) => (
-                    <span
-                      key={i}
-                      className="inline-block w-2 h-2 bg-white/60 rounded-full"
-                      style={{
-                        animation: 'pulse-dot 1.4s ease-in-out infinite',
-                        animationDelay: `${i * 0.2}s`
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
+              <StreamingIndicator isStreaming={message.isStreaming} context="typing" role="user" />
             </div>
           ) : (
-            <div className="prose prose-sm dark:prose-invert max-w-none">
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                components={{
-                  code({ node, className, children, ...props }: any) {
-                    const inline = (props as any).inline || className?.includes('language-') === false
-                    return inline ? (
-                      <code
-                        className="bg-gray-100 dark:bg-gray-900 px-2 py-0.5 rounded text-sm font-medium"
-                        {...props}
-                      >
-                        {children}
-                      </code>
-                    ) : (
-                      <code className={className} {...props}>
-                        {children}
-                      </code>
-                    )
-                  },
-                  pre({ children }) {
-                    return (
-                      <div className="relative group my-3">
-                        <button
-                          onClick={handleCopy}
-                          className="absolute top-2 right-2 p-2 bg-gray-900 dark:bg-gray-950 hover:bg-gray-800 dark:hover:bg-gray-900 rounded-lg text-white text-xs opacity-0 group-hover:opacity-100 transition-all duration-200 hover:scale-105 shadow-sm"
-                        >
-                          {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                        </button>
-                        {children}
-                      </div>
-                    )
-                  },
-                }}
-              >
-                {message.content}
-              </ReactMarkdown>
-              {message.isStreaming && (
-                <div className="inline-flex gap-1 ml-2">
-                  {[0, 1, 2].map((i) => (
-                    <span
-                      key={i}
-                      className="inline-block w-2 h-2 bg-gray-400 dark:bg-gray-500 rounded-full"
-                      style={{
-                        animation: 'pulse-dot 1.4s ease-in-out infinite',
-                        animationDelay: `${i * 0.2}s`
-                      }}
-                    />
-                  ))}
-                </div>
-              )}
+            <div>
+              <MarkdownRenderer content={message.content} />
+              <StreamingIndicator
+                isStreaming={message.isStreaming}
+                context="generating"
+                role="assistant"
+              />
+              <MessageActions
+                message={message}
+                onCopy={onCopy}
+                onRegenerate={onRegenerate}
+                onRate={onRate}
+              />
             </div>
           )}
         </div>
 
-        {/* Timestamp */}
-        <p className={`text-xs mt-1 ${isUser ? 'text-blue-400' : 'text-gray-400 dark:text-gray-500'}`}>
-          {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-        </p>
+        {/* Timestamp and Status */}
+        <div className={`flex items-center gap-2 mt-1 ${isUser ? 'justify-end' : ''}`}>
+          <p className={`text-xs ${isUser ? 'text-blue-400' : 'text-gray-400 dark:text-gray-500'}`}>
+            {formatTimestamp(message.timestamp)}
+          </p>
+
+          {/* Status Indicator */}
+          {message.status && !isUser && (
+            <span className="text-xs text-gray-400 dark:text-gray-500">
+              {message.status === 'sent' && 'Sent'}
+              {message.status === 'delivered' && 'Delivered'}
+              {message.status === 'read' && 'Read'}
+              {message.status === 'error' && (
+                <span className="text-red-500">Error: {message.error}</span>
+              )}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   )

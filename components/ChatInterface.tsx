@@ -17,6 +17,7 @@ interface ChatInterfaceProps {
 export function ChatInterface({ initialMode = 'simple' }: ChatInterfaceProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [mode, setMode] = useState<ChatMode>(initialMode)
+  const [planType, setPlanType] = useState<'linear' | 'graph'>('graph')
   const [isStreaming, setIsStreaming] = useState(false)
   const [currentTaskId, setCurrentTaskId] = useState<string | undefined>()
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -93,6 +94,42 @@ export function ChatInterface({ initialMode = 'simple' }: ChatInterfaceProps) {
     localStorage.removeItem('ir4llm-chat-history')
   }
 
+  const handleCopyMessage = (content: string) => {
+    // Copy is handled in MessageBubble component
+    console.log('Message copied:', content)
+  }
+
+  const handleRegenerateMessage = async (messageId: string) => {
+    const messageIndex = messages.findIndex(m => m.id === messageId)
+    if (messageIndex === -1 || messageIndex === 0) return
+
+    // Get the user message that this assistant message was responding to
+    const userMessage = messages[messageIndex - 1]
+    if (!userMessage || userMessage.role !== 'user') return
+
+    // Remove the assistant message and regenerate
+    const newMessages = messages.slice(0, messageIndex)
+    setMessages(newMessages)
+
+    // Resend the user message to regenerate response
+    if (mode === 'simple') {
+      await handleSimpleChat(userMessage.content, newMessages)
+    } else {
+      await handleIR4LLMChat(userMessage.content)
+    }
+  }
+
+  const handleRateMessage = (messageId: string, rating: 'up' | 'down') => {
+    setMessages(prev =>
+      prev.map(m =>
+        m.id === messageId
+          ? { ...m, rating }
+          : m
+      )
+    )
+    console.log(`Message ${messageId} rated: ${rating}`)
+  }
+
   const handleSendMessage = async (content: string) => {
     // Add user message
     const userMessage: ChatMessage = {
@@ -110,7 +147,7 @@ export function ChatInterface({ initialMode = 'simple' }: ChatInterfaceProps) {
     }
   }
 
-  const handleSimpleChat = async (content: string) => {
+  const handleSimpleChat = async (content: string, existingMessages?: ChatMessage[]) => {
     setIsStreaming(true)
 
     // Create assistant message for streaming
@@ -124,8 +161,10 @@ export function ChatInterface({ initialMode = 'simple' }: ChatInterfaceProps) {
     setMessages(prev => [...prev, assistantMessage])
 
     try {
+      // Use existing messages if provided (for regeneration), otherwise use current messages
+      const messagesToFilter = existingMessages || messages
       // Filter messages to only send non-empty messages (exclude the empty assistant message we just created)
-      const messagesToSend = messages
+      const messagesToSend = messagesToFilter
         .filter(m => m.content.trim() !== '')
         .map(m => ({ role: m.role, content: m.content }))
 
@@ -212,7 +251,10 @@ export function ChatInterface({ initialMode = 'simple' }: ChatInterfaceProps) {
       const createResponse = await fetch('/api/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_input: content })
+        body: JSON.stringify({
+          user_input: content,
+          constraints: { plan_type: planType }
+        })
       })
 
       if (!createResponse.ok) {
@@ -300,20 +342,39 @@ export function ChatInterface({ initialMode = 'simple' }: ChatInterfaceProps) {
   const formatEvent = (event: any): string => {
     const eventType = event.event_type || 'unknown'
     const timestamp = event.timestamp || new Date().toISOString()
+    const payload = event.payload || {}
+    const data = payload.data || {}
 
     switch (eventType) {
-      case 'plan_generated':
-        return `\n\n**Plan Generated:**\n\`\`\`\n${event.plan?.steps?.map((s: any) => `- ${s.op}: ${JSON.stringify(s.args)}`).join('\n') || 'No steps'}\n\`\`\``
-      case 'step_started':
+      case 'PLAN_COMPILED':
+        if (data.plan_type === 'graph') {
+          return `\n\n**Graph Compiled:**\n- Nodes: ${data.nodes_count}\n- Edges: ${data.edges_count}\n- Plan Type: ${data.plan_type}\n`
+        }
+        return `\n\n**Plan Compiled:**\n- Steps: ${data.steps_count}\n- Plan Type: ${data.plan_type}\n`
+      case 'STEP_STARTED':
+        if (data.event_type === 'node_started') {
+          return `\n\n**Node Started:** ${data.node_id}\nType: ${data.data?.type}\n`
+        }
         return `\n\n**Step Started:** ${event.step_id}\n`
-      case 'step_completed':
+      case 'STEP_COMPLETED':
+        if (data.event_type === 'node_completed') {
+          return `\n\n**Node Completed:** ${data.node_id}\n`
+        }
         return `\n\n**Step Completed:** ${event.step_id}\n`
-      case 'step_failed':
-        return `\n\n**Step Failed:** ${event.step_id}\n\`\`\`\n${event.error || 'Unknown error'}\n\`\`\`\n`
-      case 'task_completed':
-        return `\n\n**Task Completed Successfully** ✅\n\n${formatResult(event.result)}`
+      case 'branch_taken':
+        return `\n\n**Branch:** ${data.node_id} → ${data.direction} (${data.reason})\n`
+      case 'loop_iteration':
+        return `\n\n**Loop Iteration:** ${data.node_id} (${data.iteration}/${data.max})\n`
+      case 'parallel_started':
+        return `\n\n**Parallel Execution Started:** ${data.branch_count} branches\n`
+      case 'parallel_completed':
+        return `\n\n**Parallel Execution Completed:** ${data.results_count} results\n`
+      case 'switch_case':
+        return `\n\n**Switch Case:** ${data.variable} = ${data.value}\n`
+      case 'TASK_COMPLETED':
+        return `\n\n**Task Completed Successfully** ✅\n\n${formatResult(data.result)}`
       case 'task_failed':
-        return `\n\n**Task Failed** ❌\n\`\`\`\n${event.error || 'Unknown error'}\n\`\`\`\n`
+        return `\n\n**Task Failed** ❌\n\`\`\`\n${data.error || 'Unknown error'}\n\`\`\`\n`
       default:
         return `\n\n**Event:** ${eventType}\n\`\`\`\n${JSON.stringify(event, null, 2)}\n\`\`\`\n`
     }
@@ -410,7 +471,13 @@ export function ChatInterface({ initialMode = 'simple' }: ChatInterfaceProps) {
             </div>
           ) : (
             messages.map((message) => (
-              <MessageBubble key={message.id} message={message} />
+              <MessageBubble
+                key={message.id}
+                message={message}
+                onCopy={handleCopyMessage}
+                onRegenerate={handleRegenerateMessage}
+                onRate={handleRateMessage}
+              />
             ))
           )}
           <div ref={messagesEndRef} />
@@ -418,11 +485,48 @@ export function ChatInterface({ initialMode = 'simple' }: ChatInterfaceProps) {
       </div>
 
       {/* Input */}
-      <ChatInput
-        disabled={isStreaming}
-        onSend={handleSendMessage}
-        placeholder={mode === 'simple' ? 'Type your message...' : 'Enter your task description...'}
-      />
+      <div className="p-4">
+        <div className="max-w-4xl mx-auto space-y-3">
+          {/* Plan Type Selector - only show in IR4LLM mode */}
+          {mode === 'ir4llm' && (
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-gray-600 dark:text-gray-400 font-medium">Plan Type:</span>
+              <div className="flex gap-1 bg-gray-200 dark:bg-gray-700 rounded-lg p-1">
+                <button
+                  onClick={() => setPlanType('linear')}
+                  disabled={isStreaming}
+                  className={`px-3 py-1.5 rounded-md transition-all duration-200 ${
+                    planType === 'linear'
+                      ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-gray-100 shadow-sm'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
+                  }`}
+                >
+                  Linear
+                </button>
+                <button
+                  onClick={() => setPlanType('graph')}
+                  disabled={isStreaming}
+                  className={`px-3 py-1.5 rounded-md transition-all duration-200 ${
+                    planType === 'graph'
+                      ? 'bg-white dark:bg-gray-600 text-gray-900 dark:text-gray-100 shadow-sm'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100'
+                  }`}
+                >
+                  Graph
+                </button>
+              </div>
+              <span className="text-gray-500 dark:text-gray-500 text-xs">
+                {planType === 'linear' ? 'Step-by-step execution' : 'Advanced control flow'}
+              </span>
+            </div>
+          )}
+          <ChatInput
+            disabled={isStreaming}
+            onSend={handleSendMessage}
+            placeholder={mode === 'simple' ? 'Type your message...' : 'Enter your task description...'}
+          />
+        </div>
+      </div>
     </div>
   )
 }
