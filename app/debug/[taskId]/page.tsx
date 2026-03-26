@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { StatusBadge } from "@/components/StatusBadge"
 import { EventLog } from "@/components/EventLog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { NavigationHeader } from "@/components/NavigationHeader"
 
 export interface Task {
   task_id: string
@@ -126,26 +127,12 @@ export default function DebugPage({ params }: { params: Promise<{ taskId: string
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold">Task Inspection</h1>
-              <p className="text-sm text-gray-600">Task ID: {taskId}</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <Button variant="outline" onClick={() => window.location.href = "/dashboard"}>
-                Back to Dashboard
-              </Button>
-              <Button variant="outline" onClick={() => window.location.href = `/pipeline/${taskId}`}>
-                View Pipeline
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <NavigationHeader
+        title="Task Inspection"
+        subtitle={`Task ID: ${taskId}`}
+      />
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
+      <div className="max-w-7xl mx-auto px-4 py-8">
         <Tabs defaultValue="overview">
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
@@ -300,7 +287,7 @@ export default function DebugPage({ params }: { params: Promise<{ taskId: string
             <EventLog events={events} />
           </TabsContent>
         </Tabs>
-      </main>
+      </div>
     </div>
   )
 }
