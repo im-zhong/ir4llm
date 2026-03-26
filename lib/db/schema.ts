@@ -13,6 +13,7 @@ export const tasks = sqliteTable(
     task_id: text("task_id").primaryKey(),
     user_input: text("user_input").notNull(),
     constraints: text("constraints", { mode: "json" }).notNull().$type<Record<string, any>>(),
+    plan_type: text("plan_type").notNull().$type<"linear" | "graph">(),
     created_at: text("created_at").notNull(),
   },
   (table) => ({
@@ -118,6 +119,15 @@ export const contexts = sqliteTable(
 export type Task = typeof tasks.$inferSelect;
 export type NewTask = typeof tasks.$inferInsert;
 
+// Update Task interface to include plan_type
+export interface TaskWithPlanType {
+  task_id: string;
+  user_input: string;
+  constraints: Record<string, any>;
+  plan_type: "linear" | "graph";
+  created_at: Date;
+}
+
 export type TaskState = typeof taskStates.$inferSelect;
 export type NewTaskState = typeof taskStates.$inferInsert;
 
@@ -132,3 +142,25 @@ export type NewCheckpoint = typeof checkpoints.$inferInsert;
 
 export type Context = typeof contexts.$inferSelect;
 export type NewContext = typeof contexts.$inferInsert;
+
+/**
+ * Graphs table - stores graph-based execution plans.
+ */
+export const graphs = sqliteTable(
+  "graphs",
+  {
+    task_id: text("task_id").primaryKey(),
+    nodes: text("nodes", { mode: "json" })
+      .notNull()
+      .$type<Record<string, any>>(),
+    edges: text("edges", { mode: "json" }).notNull().$type<any[]>(),
+    created_at: text("created_at").notNull(),
+  },
+  (table) => ({
+    created_at_idx: index("graphs_created_at_idx").on(table.created_at),
+  })
+);
+
+// Type exports for graphs
+export type Graph = typeof graphs.$inferSelect;
+export type NewGraph = typeof graphs.$inferInsert;

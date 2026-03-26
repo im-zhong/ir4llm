@@ -3,3 +3,4 @@
  */
 
 export * from "./compiler";
+export * from "./graph-compiler";

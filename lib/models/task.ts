@@ -11,6 +11,7 @@ export interface Task {
   task_id: string;
   user_input: string;
   constraints: Record<string, any>;
+  plan_type: "linear" | "graph";
   created_at: Date;
 }
 

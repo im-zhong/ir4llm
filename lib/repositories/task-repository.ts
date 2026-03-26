@@ -19,6 +19,7 @@ function taskToDomain(task: TaskModel): Task {
     task_id: task.task_id,
     user_input: task.user_input,
     constraints: task.constraints,
+    plan_type: task.plan_type,
     created_at: new Date(task.created_at),
   };
 }
@@ -44,6 +45,7 @@ function taskToDatabase(task: Task): TaskModel {
     task_id: task.task_id,
     user_input: task.user_input,
     constraints: task.constraints,
+    plan_type: task.plan_type,
     created_at: task.created_at.toISOString(),
   };
 }

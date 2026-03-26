@@ -23,7 +23,9 @@ export async function POST(
     return NextResponse.json({
       task_id: taskId,
       status: result.taskState.status,
+      plan_type: result.plan_type,
       current_step: result.taskState.current_step,
+      current_node: result.current_node,
       events_count: result.events.length,
     });
   } catch (error) {

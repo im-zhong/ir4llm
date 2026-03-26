@@ -23,6 +23,7 @@ export async function GET(
       task: inspection.task,
       task_state: inspection.taskState,
       plan: inspection.plan,
+      graph: inspection.graph,
       step_states: inspection.stepStates,
       events: inspection.events.map(e => ({
         event_id: e.event_id,

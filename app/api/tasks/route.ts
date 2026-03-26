@@ -11,7 +11,7 @@ import { getTaskService, getTaskRepository } from "@/lib/api-helpers";
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { user_input, constraints } = body;
+    const { user_input, constraints, plan_type } = body;
 
     if (!user_input || typeof user_input !== "string") {
       return NextResponse.json(
@@ -27,6 +27,7 @@ export async function POST(request: NextRequest) {
       {
         task_id: task.task_id,
         status: "pending",
+        plan_type: task.plan_type,
         created_at: task.created_at.toISOString(),
       },
       { status: 201 }
@@ -54,6 +55,7 @@ export async function GET() {
         task_id: t.task_id,
         user_input: t.user_input,
         constraints: t.constraints,
+        plan_type: t.plan_type,
         created_at: t.created_at.toISOString(),
       })),
     });
