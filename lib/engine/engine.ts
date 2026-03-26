@@ -316,6 +316,31 @@ export class Engine {
         context.artifacts[`tool_${step.id}`] = JSON.stringify(result).substring(0, 500);
         break;
 
+      case "CALL":
+        // Store CALL result with custom variable name if provided
+        const callResultVar = result.result_variable || step.args.result_variable || `call_${step.id}`;
+        context.variables[callResultVar] = result;
+        context.artifacts[callResultVar] = JSON.stringify(result).substring(0, 500);
+        // Store events if available
+        if (result.events && Array.isArray(result.events)) {
+          context.messages.push(
+            `[CALL ${step.id}] Sub-task ${result.sub_task_id} completed in ${result.execution_time}ms`
+          );
+        }
+        // Merge child artifacts (prefixed)
+        if (result.child_artifacts && typeof result.child_artifacts === "object") {
+          for (const [key, value] of Object.entries(result.child_artifacts)) {
+            context.artifacts[`call_${callResultVar}_${key}`] = String(value).substring(0, 500);
+          }
+        }
+        // Merge child messages (prefixed)
+        if (result.child_messages && Array.isArray(result.child_messages)) {
+          for (const message of result.child_messages) {
+            context.messages.push(`[SUBTASK ${result.sub_task_id}] ${message}`);
+          }
+        }
+        break;
+
       case "OUTPUT":
         // Output doesn't need to store anything
         break;

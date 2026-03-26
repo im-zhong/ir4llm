@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest"
-import { opSearch, opRead, opVerify, opSummarize, opOutput, opHalt, opChat } from "../../operations"
+import { opSearch, opRead, opVerify, opSummarize, opOutput, opHalt, opChat, opCall } from "../../operations"
 
 // Mock the LLM client for CHAT operation tests
 vi.mock("../../llm/client", () => ({
@@ -232,5 +232,43 @@ describe("opChat", () => {
     }
 
     await expect(opChat(context, { prompt: 123 })).rejects.toThrow("CHAT operation requires 'prompt' argument")
+  })
+})
+
+describe("opCall", () => {
+  it("should throw error without sub_task_description", async () => {
+    const context = {
+      variables: {},
+      artifacts: {},
+      messages: [],
+    }
+
+    await expect(opCall(context, { parameters: {} })).rejects.toThrow("sub_task_description")
+  })
+
+  it("should throw error without parameters", async () => {
+    const context = {
+      variables: {},
+      artifacts: {},
+      messages: [],
+    }
+
+    await expect(opCall(context, { sub_task_description: "test" })).rejects.toThrow("parameters")
+  })
+
+  it("should throw error with invalid on_failure_action", async () => {
+    const context = {
+      variables: {},
+      artifacts: {},
+      messages: [],
+    }
+
+    await expect(
+      opCall(context, {
+        sub_task_description: "test",
+        parameters: {},
+        on_failure_action: "invalid" as any,
+      })
+    ).rejects.toThrow("on_failure_action")
   })
 })

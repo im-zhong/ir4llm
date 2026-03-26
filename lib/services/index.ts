@@ -3,3 +3,4 @@
  */
 
 export * from "./task-service";
+export * from "./skill-creator-service";

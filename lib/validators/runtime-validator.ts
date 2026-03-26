@@ -47,6 +47,16 @@ export class RuntimeValidator {
         }
         break;
 
+      case "CALL":
+        // Validate CALL arguments
+        if (!step.args.sub_task_description) {
+          result.addError("CALL operation requires 'sub_task_description' argument");
+        }
+        if (!step.args.parameters || typeof step.args.parameters !== "object") {
+          result.addError("CALL operation requires 'parameters' argument (object)");
+        }
+        break;
+
       default:
         // No preconditions for other operations
         break;
@@ -124,6 +134,20 @@ export class RuntimeValidator {
         }
         if (!result.reason) {
           resultValidation.addError("HALT result must include 'reason'");
+        }
+        break;
+
+      case "CALL":
+        // Ensure result is object with required fields
+        if (!result || typeof result !== "object") {
+          resultValidation.addError("CALL result must be an object");
+          break;
+        }
+        if (typeof result.success !== "boolean") {
+          resultValidation.addError("CALL result must include 'success' boolean");
+        }
+        if (!result.sub_task_id) {
+          resultValidation.addError("CALL result must include 'sub_task_id'");
         }
         break;
 

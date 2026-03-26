@@ -42,6 +42,7 @@ export class PlanValidator {
     "HALT",
     "CHAT",
     "TOOL",
+    "CALL",
   ]);
 
   /**
@@ -141,6 +142,18 @@ export class PlanValidator {
           const allowedTypes = ["cli", "code", "api", "file_ops"];
           if (step.args.tool_type && !allowedTypes.includes(step.args.tool_type)) {
             result.addError(`Step ${step.id} (TOOL) has invalid tool_type '${step.args.tool_type}'. Allowed: ${allowedTypes.join(", ")}`);
+          }
+          break;
+        case "CALL":
+          if (!step.args.sub_task_description) {
+            result.addError(`Step ${step.id} (CALL) missing required arg 'sub_task_description'`);
+          }
+          if (!step.args.parameters || typeof step.args.parameters !== "object") {
+            result.addError(`Step ${step.id} (CALL) missing required arg 'parameters' (object)`);
+          }
+          // Validate on_failure_action if provided
+          if (step.args.on_failure_action && !["error", "fallback", "continue"].includes(step.args.on_failure_action)) {
+            result.addError(`Step ${step.id} (CALL) has invalid on_failure_action '${step.args.on_failure_action}'. Allowed: error, fallback, continue`);
           }
           break;
       }

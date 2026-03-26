@@ -2,7 +2,7 @@
  * IR Plan models for structured execution plans.
  */
 
-export type OperationType = "SEARCH" | "READ" | "VERIFY" | "SUMMARIZE" | "OUTPUT" | "HALT" | "CHAT" | "TOOL";
+export type OperationType = "SEARCH" | "READ" | "VERIFY" | "SUMMARIZE" | "OUTPUT" | "HALT" | "CHAT" | "SKILL" | "TOOL" | "CALL";
 
 export interface Step {
   id: string;

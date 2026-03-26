@@ -147,6 +147,10 @@ export class GraphEngine {
           nextNode = await this.executeOperation(node, context);
           break;
 
+        case "CALL":
+          nextNode = await this.executeOperation(node, context);
+          break;
+
         case "OUTPUT":
           nextNode = await this.executeOutput(node, context);
           break;
@@ -419,6 +423,38 @@ export class GraphEngine {
       case "CHAT":
         context.variables[`chat_${node.id}`] = result;
         context.artifacts[`chat_${node.id}`] = (result as string).substring(0, 500);
+        break;
+
+      case "TOOL":
+        context.variables[`tool_${node.id}`] = result;
+        context.artifacts[`tool_${node.id}`] = JSON.stringify(result).substring(0, 500);
+        break;
+
+      case "CALL":
+        // Store CALL result with custom variable name if provided
+        const callResultVar = (result.result_variable as string) ||
+                             (node.args?.result_variable as string) ||
+                             `call_${node.id}`;
+        context.variables[callResultVar] = result;
+        context.artifacts[callResultVar] = JSON.stringify(result).substring(0, 500);
+        // Store events if available
+        if (result.events && Array.isArray(result.events)) {
+          context.messages.push(
+            `[CALL ${node.id}] Sub-task ${result.sub_task_id} completed in ${result.execution_time}ms`
+          );
+        }
+        // Merge child artifacts (prefixed)
+        if (result.child_artifacts && typeof result.child_artifacts === "object") {
+          for (const [key, value] of Object.entries(result.child_artifacts)) {
+            context.artifacts[`call_${callResultVar}_${key}`] = String(value).substring(0, 500);
+          }
+        }
+        // Merge child messages (prefixed)
+        if (result.child_messages && Array.isArray(result.child_messages)) {
+          for (const message of result.child_messages) {
+            context.messages.push(`[SUBTASK ${result.sub_task_id}] ${message}`);
+          }
+        }
         break;
     }
   }

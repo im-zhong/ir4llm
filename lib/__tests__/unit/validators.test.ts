@@ -141,4 +141,80 @@ describe("PlanValidator", () => {
     expect(result.is_valid).toBe(false)
     expect(result.errors.some(e => e.includes("Last step must be OUTPUT or HALT"))).toBe(true)
   })
+
+  it("should accept plan with CALL operation", () => {
+    const steps: Step[] = [
+      {
+        id: "step_1",
+        op: "CALL",
+        args: {
+          sub_task_description: "Research AI trends",
+          parameters: { topic: "AI" },
+        },
+        on_success: "step_2",
+        on_failure: null,
+      },
+      {
+        id: "step_2",
+        op: "OUTPUT",
+        args: {},
+      },
+    ]
+
+    const plan = new PlanImpl("task-1", steps)
+    const result = validator.validate(plan)
+
+    expect(result.is_valid).toBe(true)
+    expect(result.errors).toHaveLength(0)
+  })
+
+  it("should reject CALL without sub_task_description", () => {
+    const steps: Step[] = [
+      {
+        id: "step_1",
+        op: "CALL",
+        args: {
+          parameters: {},
+        },
+        on_success: "step_2",
+        on_failure: null,
+      },
+      {
+        id: "step_2",
+        op: "OUTPUT",
+        args: {},
+      },
+    ]
+
+    const plan = new PlanImpl("task-1", steps)
+    const result = validator.validate(plan)
+
+    expect(result.is_valid).toBe(false)
+    expect(result.errors.some(e => e.includes("sub_task_description"))).toBe(true)
+  })
+
+  it("should reject CALL without parameters", () => {
+    const steps: Step[] = [
+      {
+        id: "step_1",
+        op: "CALL",
+        args: {
+          sub_task_description: "test",
+        },
+        on_success: "step_2",
+        on_failure: null,
+      },
+      {
+        id: "step_2",
+        op: "OUTPUT",
+        args: {},
+      },
+    ]
+
+    const plan = new PlanImpl("task-1", steps)
+    const result = validator.validate(plan)
+
+    expect(result.is_valid).toBe(false)
+    expect(result.errors.some(e => e.includes("parameters"))).toBe(true)
+  })
 })

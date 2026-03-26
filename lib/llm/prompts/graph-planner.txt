@@ -63,6 +63,8 @@ Operation Nodes:
 - VERIFY: args must contain "min_sources"
 - SUMMARIZE: args may contain "style"
 - CHAT: args must contain "prompt"
+- SKILL: args must contain "name" (skill name), optional "parameters" (object) and "description" (for auto-creation)
+- TOOL: args must contain "tool_type" and "tool_definition"
 - OUTPUT: no args required (terminal node)
 - HALT: args must contain "reason" (terminal node)
 

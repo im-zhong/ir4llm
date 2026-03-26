@@ -15,6 +15,11 @@ Instruction Set:
 - VERIFY(min_sources: int) → Verify minimum source count, args: {"min_sources": 2}
 - SUMMARIZE(style: str) → Summarize findings, args: {"style": "concise"}
 - CHAT(prompt: str) → Generate content using LLM, args: {"prompt": "what to generate"}
+- SKILL(name: str, parameters: object) → Execute a reusable skill, args: {"name": "skill-name", "parameters": {"key": "value"}}
+  • Skills are reusable instructions stored in the system
+  • Prefer SKILL over CALL when a skill exists for the task
+  • Auto-creation: If a skill doesn't exist, it will be auto-generated
+  • Examples: {"op": "SKILL", "args": {"name": "data-analysis", "parameters": {"data": [...]}}}
 - TOOL(tool_type: str, tool_definition: str) → Execute custom tool, args: {"tool_type": "cli|code|api|file_ops", "tool_definition": "tool code/command", "input_data": {}}
   • cli: Execute shell command, tool_definition is bash command
   • code: Run JavaScript code, tool_definition is JS code with (data) parameter
@@ -61,5 +66,7 @@ Examples:
 - Code tool: {"op": "TOOL", "args": {"tool_type": "code", "tool_definition": "const sum = data.numbers.reduce((a, b) => a + b, 0); return sum;", "input_data": {"numbers": [1, 2, 3, 4, 5]}}}
 - API tool: {"op": "TOOL", "args": {"tool_type": "api", "tool_definition": "{\"url\": \"https://api.example.com/data\", \"method\": \"GET\"}", "input_data": {}}}
 - File ops: {"op": "TOOL", "args": {"tool_type": "file_ops", "tool_definition": "{\"read\": [\"package.json\"]}", "input_data": {}}}
+- Skill: {"op": "SKILL", "args": {"name": "data-analysis", "parameters": {"data": {"columns": ["id", "name"], "rows": [...]}}}}
+- Skill with description: {"op": "SKILL", "args": {"name": "custom-analyzer", "description": "Analyze custom data format", "parameters": {"input": "..."}}}
 
 User Request: {input}

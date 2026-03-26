@@ -18,7 +18,9 @@ export type NodeType =
   | "OUTPUT"
   | "HALT"
   | "CHAT"
-  | "TOOL";
+  | "SKILL"
+  | "TOOL"
+  | "CALL";
 
 /**
  * Position for visualization (optional).
