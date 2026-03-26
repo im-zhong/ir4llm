@@ -11,9 +11,13 @@ import { ReactFlowProvider, useReactFlow, Node } from 'reactflow';
 import GraphVisualization from '@/components/graph/GraphVisualization';
 import GraphToolbar from '@/components/graph/GraphToolbar';
 import ExecutionSimulator from '@/components/graph/ExecutionSimulator';
+import { AppSidebar } from '@/components/app-sidebar';
 import { presetGraphs } from '@/data/mockGraph';
 import { GraphStructure, NodeType, GraphEvent } from '@/lib/models/graph';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 
 function GraphDemoContent() {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
@@ -237,58 +241,52 @@ function GraphDemoContent() {
   );
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
+    <AppSidebar>
+      <div className="h-screen flex flex-col bg-gray-50">
+        {/* Controls Bar */}
+        <div className="bg-white border-b border-gray-200 px-6 py-3">
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">
-              Execution Graph Visualization
-            </h1>
-            <p className="text-sm text-gray-600">
-              Interactive visualization of IR4LLM execution plans
-            </p>
-          </div>
-
-          <div className="flex gap-2">
-            {/* Preset selector */}
-            <select
-              value={currentGraph ? Object.keys(presetGraphs).find(key => presetGraphs[key].graph === currentGraph) || 'custom' : 'custom'}
-              onChange={(e) => {
-                if (e.target.value !== 'custom') {
-                  handleLoadPreset(e.target.value);
-                }
-              }}
-              className="px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="custom">Custom Graph</option>
+          {/* Preset selector */}
+          <Select
+            value={currentGraph ? Object.keys(presetGraphs).find(key => presetGraphs[key].graph === currentGraph) || 'custom' : 'custom'}
+            onValueChange={(value) => {
+              if (value !== 'custom') {
+                handleLoadPreset(value);
+              }
+            }}
+          >
+            <SelectTrigger className="w-[200px]">
+              <SelectValue placeholder="Select graph" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="custom">Custom Graph</SelectItem>
               {Object.entries(presetGraphs).map(([key, value]) => (
-                <option key={key} value={key}>
+                <SelectItem key={key} value={key}>
                   {value.name}
-                </option>
+                </SelectItem>
               ))}
-            </select>
+            </SelectContent>
+          </Select>
 
-            {!isViewMode && (
-              <Button
-                onClick={handleClearAll}
-                variant="destructive"
-                size="sm"
-              >
-                Clear All
-              </Button>
-            )}
-          </div>
+          {/* Graph description */}
+          {currentGraph && (
+            <div className="flex-1 text-center text-sm text-gray-600 px-8">
+              {Object.entries(presetGraphs).find(
+                ([, value]) => value.graph === currentGraph
+              )?.[1]?.description || 'Custom graph'}
+            </div>
+          )}
+
+          {!isViewMode && (
+            <Button
+              onClick={handleClearAll}
+              variant="destructive"
+              size="sm"
+            >
+              Clear All
+            </Button>
+          )}
         </div>
-
-        {/* Graph description */}
-        {currentGraph && (
-          <div className="mt-3 text-sm text-gray-600">
-            {Object.entries(presetGraphs).find(
-              ([, value]) => value.graph === currentGraph
-            )?.[1]?.description || 'Custom graph'}
-          </div>
-        )}
       </div>
 
       {/* Main content */}
@@ -308,17 +306,18 @@ function GraphDemoContent() {
             <div className="w-full h-full flex items-center justify-center">
               <div className="text-center">
                 <p className="text-gray-500 mb-4">No graph loaded</p>
-                <select
-                  onChange={(e) => e.target.value && handleLoadPreset(e.target.value)}
-                  className="px-4 py-2 border border-gray-300 rounded-md"
-                >
-                  <option value="">Select a preset graph...</option>
-                  {Object.entries(presetGraphs).map(([key, value]) => (
-                    <option key={key} value={key}>
-                      {value.name} - {value.description}
-                    </option>
-                  ))}
-                </select>
+                <Select onValueChange={(value) => value && handleLoadPreset(value)}>
+                  <SelectTrigger className="w-[250px]">
+                    <SelectValue placeholder="Select a preset graph..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(presetGraphs).map(([key, value]) => (
+                      <SelectItem key={key} value={key}>
+                        {value.name} - {value.description}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           )}
@@ -341,20 +340,12 @@ function GraphDemoContent() {
 
           {/* Node details panel */}
           {showDetailsPanel && selectedNode && (
-            <div className="absolute top-4 right-4 bottom-4 w-80 animate-slide-right">
-              <button
-                onClick={() => setShowDetailsPanel(false)}
-                className="absolute top-2 right-2 z-10 p-1 bg-white rounded-full shadow hover:bg-gray-100"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-              <div className="w-full h-full bg-white border border-gray-200 rounded-lg shadow-xl overflow-hidden">
-                <div className="p-4 border-b border-gray-200">
-                  <h3 className="font-semibold text-gray-900">Node Details</h3>
-                </div>
-                <div className="p-4 space-y-4">
+            <Sheet open={showDetailsPanel} onOpenChange={setShowDetailsPanel}>
+              <SheetContent side="right" className="w-[320px]">
+                <SheetHeader>
+                  <SheetTitle>Node Details</SheetTitle>
+                </SheetHeader>
+                <div className="py-4 space-y-4">
                   <div>
                     <label className="text-xs font-semibold text-gray-500 uppercase">
                       Type
@@ -382,18 +373,14 @@ function GraphDemoContent() {
                       Status
                     </label>
                     <div className="mt-1">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                        executedPath.includes(selectedNode.id)
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-gray-100 text-gray-800'
-                      }`}>
+                      <Badge variant={executedPath.includes(selectedNode.id) ? "success" : "default"}>
                         {executedPath.includes(selectedNode.id) ? 'Executed' : 'Pending'}
-                      </span>
+                      </Badge>
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
+              </SheetContent>
+            </Sheet>
           )}
         </div>
 
@@ -418,7 +405,8 @@ function GraphDemoContent() {
           )}
         </div>
       </div>
-    </div>
+      </div>
+    </AppSidebar>
   );
 }
 

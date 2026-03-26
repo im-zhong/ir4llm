@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { StatusBadge } from "@/components/StatusBadge"
 import { EventLog } from "@/components/EventLog"
+import { AppSidebar } from "@/components/app-sidebar"
 
 export interface PlanStep {
   id: string
@@ -134,29 +135,22 @@ export default function PipelinePage({ params }: { params: Promise<{ taskId: str
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold">Pipeline</h1>
-              <p className="text-sm text-gray-600">Task ID: {taskId}</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <Button variant="outline" onClick={() => window.location.href = "/dashboard"}>
-                Back to Dashboard
-              </Button>
-              {taskState?.status === "pending" && (
-                <Button onClick={handleRunTask} disabled={running}>
-                  {running ? "Running..." : "Run Task"}
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      </header>
+    <AppSidebar
+      actions={
+        taskState?.status === "pending" && (
+          <Button
+            onClick={handleRunTask}
+            disabled={running}
+            size="sm"
+            className="w-full"
+          >
+            {running ? "Running..." : "Run Task"}
+          </Button>
+        )
+      }
+    >
+      <div className="max-w-7xl mx-auto px-4 py-8">
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Pipeline Visualization */}
           <div>
@@ -175,39 +169,36 @@ export default function PipelinePage({ params }: { params: Promise<{ taskId: str
                       const isActive = taskState?.current_step === step.id
 
                       return (
-                        <div
-                          key={step.id}
-                          className={`border rounded-lg p-4 transition-all ${
-                            isActive ? "border-blue-500 bg-blue-50" : "border-gray-200"
-                          }`}
-                        >
-                          <div className="flex items-start justify-between mb-2">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-mono text-gray-500">
-                                {step.id}
-                              </span>
-                              <StatusBadge status={stepStatus as any} />
+                        <Card key={step.id} className={isActive ? "border-blue-500 bg-blue-50" : ""}>
+                          <CardContent className="p-4">
+                            <div className="flex items-start justify-between mb-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-mono text-gray-500">
+                                  {step.id}
+                                </span>
+                                <StatusBadge status={stepStatus as any} />
+                              </div>
+                              <span className="text-sm font-semibold">{step.op}</span>
                             </div>
-                            <span className="text-sm font-semibold">{step.op}</span>
-                          </div>
 
-                          <div className="text-sm text-gray-600 mb-2">
-                            <pre className="text-xs bg-gray-50 p-2 rounded">
-                              {JSON.stringify(step.args, null, 2)}
-                            </pre>
-                          </div>
-
-                          {index < plan.steps.length - 1 && (
-                            <div className="flex items-center gap-4 text-xs text-gray-500">
-                              <span>
-                                On success: {step.on_success || "none"}
-                              </span>
-                              <span>
-                                On failure: {step.on_failure || "none"}
-                              </span>
+                            <div className="text-sm text-gray-600 mb-2">
+                              <pre className="text-xs bg-gray-50 p-2 rounded">
+                                {JSON.stringify(step.args, null, 2)}
+                              </pre>
                             </div>
-                          )}
-                        </div>
+
+                            {index < plan.steps.length - 1 && (
+                              <div className="flex items-center gap-4 text-xs text-gray-500">
+                                <span>
+                                  On success: {step.on_success || "none"}
+                                </span>
+                                <span>
+                                  On failure: {step.on_failure || "none"}
+                                </span>
+                              </div>
+                            )}
+                          </CardContent>
+                        </Card>
                       )
                     })}
                   </div>
@@ -223,7 +214,7 @@ export default function PipelinePage({ params }: { params: Promise<{ taskId: str
             <EventLog events={events} />
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </AppSidebar>
   )
 }

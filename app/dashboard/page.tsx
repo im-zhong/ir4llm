@@ -7,9 +7,13 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
 import { CreateTaskForm } from "@/components/CreateTaskForm"
 import { TaskCard } from "@/components/TaskCard"
 import { StatusBadge } from "@/components/StatusBadge"
+import { AppSidebar } from "@/components/app-sidebar"
+import { Network, Sparkles } from "lucide-react"
+import Link from "next/link"
 
 export interface Task {
   task_id: string
@@ -117,35 +121,69 @@ export default function DashboardPage() {
   }, [])
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold">IR4LLM</h1>
-              <p className="text-sm text-gray-600">Information Retrieval via LLM</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <Button variant="outline" onClick={() => navigateTo("/")}>
-                Home
-              </Button>
-              <Button onClick={() => setRefreshing(true)}>
-                {refreshing ? "Refreshing..." : "Refresh"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
+    <AppSidebar
+      actions={
+        <Button
+          onClick={() => setRefreshing(true)}
+          size="sm"
+          className="w-full"
+        >
+          {refreshing ? "Refreshing..." : "Refresh"}
+        </Button>
+      }
+    >
+      <div className="max-w-7xl mx-auto px-4 py-8">
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Sidebar - Create Task Form */}
           <div className="lg:col-span-1">
             <CreateTaskForm onCreateTask={handleCreateTask} loading={loading} />
           </div>
 
-          {/* Main Content - Task List */}
+          {/* Main Content - Features & Task List */}
           <div className="lg:col-span-2">
+            {/* Features Section */}
+            <div className="mb-8">
+              <h2 className="text-xl font-semibold mb-4">Features</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Link href="/graph-demo" className="block">
+                  <Card className="hover:border-blue-500 hover:shadow-md transition-all duration-200 cursor-pointer">
+                    <CardContent className="p-5">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                          <Network className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                        </div>
+                        <div className="flex-1">
+                          <h3 className="font-semibold text-lg mb-1">Graph Visualization</h3>
+                          <p className="text-sm text-gray-600 dark:text-gray-400">
+                            Interactive graph demo with node editing, layout switching, and execution simulation
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+
+                <Link href="/plan-mode" className="block">
+                  <Card className="hover:border-purple-500 hover:shadow-md transition-all duration-200 cursor-pointer">
+                    <CardContent className="p-5">
+                      <div className="flex items-start gap-3">
+                        <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                          <Sparkles className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                        </div>
+                        <div className="flex-1">
+                          <h3 className="font-semibold text-lg mb-1">Plan Mode</h3>
+                          <p className="text-sm text-gray-600 dark:text-gray-400">
+                            Conversational graph building with two-phase workflow and real-time visualization
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              </div>
+            </div>
+
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-xl font-semibold">Tasks ({tasks.length})</h2>
             </div>
@@ -158,55 +196,57 @@ export default function DashboardPage() {
             ) : (
               <div className="grid gap-4">
                 {tasks.map((task) => (
-                  <div key={task.task_id} className="border rounded-lg p-4 bg-white">
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-lg">{task.task_id}</h3>
-                        <p className="text-sm text-gray-600 mt-1">
-                          {task.user_input.length > 200
-                            ? task.user_input.substring(0, 200) + "..."
-                            : task.user_input}
-                        </p>
+                  <Card key={task.task_id}>
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex-1">
+                          <h3 className="font-semibold text-lg">{task.task_id}</h3>
+                          <p className="text-sm text-gray-600 mt-1">
+                            {task.user_input.length > 200
+                              ? task.user_input.substring(0, 200) + "..."
+                              : task.user_input}
+                          </p>
+                        </div>
+                        <StatusBadge status={task.status as any} />
                       </div>
-                      <StatusBadge status={task.status as any} />
-                    </div>
 
-                    <div className="flex items-center justify-between mt-4">
-                      <span className="text-sm text-gray-500">
-                        {new Date(task.created_at).toLocaleString()}
-                      </span>
-                      <div className="flex gap-2">
-                        {task.status === "pending" && (
+                      <div className="flex items-center justify-between mt-4">
+                        <span className="text-sm text-gray-500">
+                          {new Date(task.created_at).toLocaleString()}
+                        </span>
+                        <div className="flex gap-2">
+                          {task.status === "pending" && (
+                            <Button
+                              size="sm"
+                              onClick={() => handleRunTask(task.task_id)}
+                            >
+                              Run Task
+                            </Button>
+                          )}
                           <Button
+                            variant="outline"
                             size="sm"
-                            onClick={() => handleRunTask(task.task_id)}
+                            onClick={() => navigateTo(`/pipeline/${task.task_id}`)}
                           >
-                            Run Task
+                            Pipeline
                           </Button>
-                        )}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => navigateTo(`/pipeline/${task.task_id}`)}
-                        >
-                          Pipeline
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => navigateTo(`/debug/${task.task_id}`)}
-                        >
-                          Inspect
-                        </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => navigateTo(`/debug/${task.task_id}`)}
+                          >
+                            Inspect
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  </div>
+                    </CardContent>
+                  </Card>
                 ))}
               </div>
             )}
           </div>
         </div>
-      </main>
-    </div>
+      </div>
+    </AppSidebar>
   )
 }

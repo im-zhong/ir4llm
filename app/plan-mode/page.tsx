@@ -11,6 +11,10 @@ import GraphVisualization, { type GraphVisualizationRef } from '@/components/gra
 import PlanModeChatInterface from '@/components/plan-mode/PlanModeChatInterface';
 import PlanModeToolbar from '@/components/plan-mode/PlanModeToolbar';
 import GraphStatusIndicator from '@/components/plan-mode/GraphStatusIndicator';
+import { AppSidebar } from '@/components/app-sidebar';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Textarea } from '@/components/ui/textarea';
 
 export default function PlanModePage() {
   const planMode = usePlanMode();
@@ -72,66 +76,66 @@ export default function PlanModePage() {
 
   if (!hasStarted) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800">
-        <div className="container mx-auto px-4 py-8">
-          <div className="max-w-2xl mx-auto">
-            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8">
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-4">
-                Plan Mode
-              </h1>
-              <p className="text-gray-600 dark:text-gray-400 mb-6">
-                Build an execution graph step-by-step through conversational guidance.
-                Enter your goal below to get started.
-              </p>
+      <AppSidebar>
+        <div className="bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 min-h-screen">
+          <div className="container mx-auto px-4 py-8">
+            <div className="max-w-2xl mx-auto">
+              <Card className="shadow-lg">
+                <CardContent className="p-8">
+                  <p className="text-gray-600 dark:text-gray-400 mb-6">
+                    Enter your goal below to get started.
+                  </p>
 
-              <div className="space-y-4">
-                <div>
-                  <label htmlFor="goal" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    What would you like to accomplish?
-                  </label>
-                  <textarea
-                    id="goal"
-                    value={userGoal}
-                    onChange={(e) => setUserGoal(e.target.value)}
-                    placeholder="e.g., Search for recent AI papers and summarize the key findings..."
-                    className="w-full p-4 border-2 border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 outline-none resize-y min-h-[120px]"
-                    rows={5}
-                  />
-                </div>
+                  <div className="space-y-4">
+                    <div>
+                      <label htmlFor="goal" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                        What would you like to accomplish?
+                      </label>
+                      <Textarea
+                        id="goal"
+                        value={userGoal}
+                        onChange={(e) => setUserGoal(e.target.value)}
+                        placeholder="e.g., Search for recent AI papers and summarize the key findings..."
+                        rows={5}
+                        className="min-h-[120px]"
+                      />
+                    </div>
 
-                <button
-                  type="button"
-                  onClick={handleStartPlanning}
-                  disabled={!userGoal.trim()}
-                  className="w-full px-6 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors text-lg"
-                >
-                  Start Planning
-                </button>
+                    <Button
+                      onClick={handleStartPlanning}
+                      disabled={!userGoal.trim()}
+                      className="text-lg w-full"
+                    >
+                      Start Planning
+                    </Button>
 
-                <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-                  <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
-                    How it works:
-                  </h3>
-                  <ol className="space-y-2 text-sm text-gray-600 dark:text-gray-400 list-decimal list-inside">
-                    <li>Enter your goal above</li>
-                    <li>Answer conversational questions to build the graph</li>
-                    <li>Watch the graph update in real-time</li>
-                    <li>Click "Execute Plan" when ready</li>
-                    <li>Review the results</li>
-                  </ol>
-                </div>
-              </div>
+                    <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+                      <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
+                        How it works:
+                      </h3>
+                      <ol className="space-y-2 text-sm text-gray-600 dark:text-gray-400 list-decimal list-inside">
+                        <li>Enter your goal above</li>
+                        <li>Answer conversational questions to build the graph</li>
+                        <li>Watch the graph update in real-time</li>
+                        <li>Click "Execute Plan" when ready</li>
+                        <li>Review the results</li>
+                      </ol>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
           </div>
         </div>
-      </div>
+      </AppSidebar>
     );
   }
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50 dark:bg-gray-900">
-      {/* Toolbar */}
-      <PlanModeToolbar
+    <AppSidebar>
+      <div className="bg-gray-50 dark:bg-gray-900 h-screen flex flex-col">
+        {/* Toolbar */}
+        <PlanModeToolbar
         phase={planMode.phase}
         isExecuting={planMode.isExecuting}
         canExecute={canExecute}
@@ -179,6 +183,7 @@ export default function PlanModePage() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </AppSidebar>
   );
 }
